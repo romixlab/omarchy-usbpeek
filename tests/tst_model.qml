@@ -104,6 +104,20 @@ TestCase {
     compare(Model.allKeys(detail).slice(5), ["r/0/0"])
   }
 
+  function test_the_last_minute() {
+    var history = Model.emptyHistory()
+    function add(transfers) {
+      history = Model.measured(history, { interval_ms: 2000, devices: [{ path: "1-1", transfers: transfers }] })
+    }
+    ;[0, 2000, 0, 0, 2].forEach(add)
+    compare(history.peaks["1-1"], [1000, 1])
+    compare(Model.heights(history, "1-1"), [5 / 8, 1 / 8])
+    compare(Model.heights(history, "1-2"), [])
+    for (var i = 0; i < 100; i++) add(0)
+    compare(history.peaks["1-1"].length, Model.BARS)
+    compare(Model.heights(history, "1-1")[0], 0)
+  }
+
   function test_only_places_become_arguments() {
     verify(Model.isPath("1-1.4.2") && Model.isPath("usb3"))
     verify(!Model.isPath("--help") && !Model.isPath("1-1;x") && !Model.isPath(""))

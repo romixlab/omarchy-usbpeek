@@ -17,6 +17,9 @@ Item {
   property var detail: null
   property string problem: ""
   property bool alarm: false
+  // Whether the panel is open.
+  property bool watched: false
+  property var lastMinute: Model.emptyHistory()
 
   signal plugged()
 
@@ -102,6 +105,21 @@ Item {
         var answer
         try { answer = JSON.parse(text) } catch (e) { return }
         if (answer.device && answer.device.path === root.wanted.path && answer.device.address === root.wanted.address) root.detail = answer
+      }
+    }
+  }
+
+  // Counting takes a reading each second, so it runs only while somebody looks.
+  Process {
+    id: top
+    command: ["usbpeek", "top", "--json"]
+    running: root.watched
+    onRunningChanged: if (running) root.lastMinute = Model.emptyHistory()
+    stdout: SplitParser {
+      onRead: function(line) {
+        var message
+        try { message = JSON.parse(line) } catch (e) { return }
+        if (message.type === "activity") root.lastMinute = Model.measured(root.lastMinute, message)
       }
     }
   }

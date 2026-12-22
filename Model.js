@@ -91,6 +91,36 @@ function treeRows(snapshot, gone, fresh, showRootHubs) {
   }
 }
 
+// The last minute of each device: BARS bars, each the highest rate of READINGS_PER_BAR readings, the newest last.
+var BARS = 15
+var READINGS_PER_BAR = 4
+
+function emptyHistory() { return { readings: 0, peaks: {} } }
+
+// `history` with a line of `usbpeek top --json` added.
+function measured(history, activity) {
+  var next = { readings: history.readings + 1, peaks: {} }
+  var isNewBar = history.readings % READINGS_PER_BAR === 0
+  var seconds = Math.max(1, activity.interval_ms) / 1000
+  var loads = activity.devices || []
+  for (var i = 0; i < loads.length; i++) {
+    var old = history.peaks[loads[i].path] || []
+    var bars = isNewBar || old.length === 0 ? old.concat([0]).slice(-BARS) : old.slice()
+    bars[bars.length - 1] = Math.max(bars[bars.length - 1], loads[i].transfers / seconds)
+    next.peaks[loads[i].path] = bars
+  }
+  return next
+}
+
+// Heights from 0 to 1 for the bars of a place. Each eighth is four times the rate of the one below, so that a mouse and
+// a disk both show.
+function heights(history, path) {
+  return (history.peaks[path] || []).map(function(rate) {
+    var bits = rate < 1 ? (rate > 0 ? 1 : 0) : Math.floor(Math.log(rate) / Math.LN2) + 1
+    return Math.min(8, Math.ceil(bits / 2)) / 8
+  })
+}
+
 // Turns the rows of a ListModel into `rows` by touching only what differs, so the view keeps its place. Rows are the
 // same when `same` says so; their other values are set where they changed.
 function sync(model, rows, same) {

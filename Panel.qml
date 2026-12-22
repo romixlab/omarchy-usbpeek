@@ -128,6 +128,7 @@ Panel {
 
   Usb {
     id: usb
+    watched: root.opened
     goneMs: Math.max(0, Number(root.setting("goneSeconds", 60)) || 0) * 1000
     onPlugged: flash.restart()
   }
@@ -244,6 +245,8 @@ Panel {
             hasCursor: current && !root.inDetails
             opacity: model.gone ? 0.45 : 1
 
+            readonly property var heights: Model.heights(usb.lastMinute, model.path)
+
             // A new device fades from the accent color to the normal one.
             readonly property real freshAt: model.freshAt
             property real glow: 0
@@ -271,11 +274,29 @@ Panel {
                 height: name.implicitHeight
                 Label {
                   id: name
-                  anchors { left: parent.left; right: speed.left; rightMargin: Style.space(8) }
+                  anchors { left: parent.left; right: bars.visible ? bars.left : speed.left; rightMargin: Style.space(8) }
                   font.pixelSize: Style.font.body
                   font.strikeout: line.model.gone
                   color: Util.mix(root.foreground, root.accent, line.glow)
                   text: line.model.name
+                }
+                // The last minute, a bar for every four seconds
+                Row {
+                  id: bars
+                  anchors { right: speed.left; rightMargin: Style.space(8); bottom: parent.bottom; bottomMargin: Style.space(2) }
+                  height: Style.space(12)
+                  spacing: 1
+                  visible: !line.model.gone && line.heights.length > 0
+                  Repeater {
+                    model: bars.visible ? line.heights : []
+                    Rectangle {
+                      required property real modelData
+                      anchors.bottom: parent.bottom
+                      width: Style.space(3)
+                      height: Math.max(1, modelData * bars.height)
+                      color: modelData > 0 ? Qt.alpha(root.accent, 0.5 + modelData / 2) : Qt.alpha(root.foreground, 0.25)
+                    }
+                  }
                 }
                 Label {
                   id: speed
@@ -360,7 +381,7 @@ Panel {
               x: Style.space(6) + fact.model.depth * Style.space(12)
               anchors.verticalCenter: parent.verticalCenter
               width: fact.head ? implicitWidth : Math.max(0, Style.space(190) - x)
-              color: fact.head ? root.foreground : root.dim
+              color: !fact.head ? root.dim : fact.model.depth === 0 ? root.accent : root.foreground
               font.bold: fact.head && fact.model.depth === 0
               text: (fact.head ? (fact.model.open ? "▾ " : "▸ ") : "") + fact.model.label
             }
