@@ -41,6 +41,27 @@ TestCase {
     compare(Model.judge(added, history, 500000).trouble, null)
   }
 
+  function test_the_filter_keeps_the_hubs_above() {
+    var serial = device("1-1.2", { name: "Probe", interfaces: [{ number: 0, driver: "cdc_acm", nodes: [{ name: "ttyACM0", subsystem: "tty" }] }] })
+    var rows = Model.treeRows(snapshot([device("1-1.1"), serial]), {}, {}, true)
+    verify(Model.filtered(rows, "  ") === rows)
+    var found = Model.filtered(rows, "PROBE acm0")
+    compare(paths(found), "usb1 1-1 1-1.2")
+    compare(found.map(function(r) { return r.match }), [false, false, true])
+    compare(Model.filtered(rows, "probe nothing"), [])
+    verify(!Model.isAbove("1-1", "1-10.1"))
+    compare(Model.step(found, "1-1", 1), "1-1.2")
+    compare(Model.step(rows, "1-1.1", 1), "1-1.2")
+    compare(Model.step(rows, "1-1.2", 1), "1-1.2")
+    compare(Model.step([], "1-1", 1), "")
+  }
+
+  function test_colors() {
+    compare(["1.5M", "12M", "480M", "5G", "10G", ""].map(Model.speedTone), ["low", "low", "high", "super", "super", ""])
+    var named = Model.themeColors('blue = "#0000aa" # sky\ncolor4 = "#111111"\ncolor2 = "#00aa00"\nred = "tomato"')
+    compare(named, { green: "#00aa00", yellow: "", blue: "#0000aa", magenta: "", cyan: "" })
+  }
+
   ListModel { id: list }
 
   function test_sync_touches_only_what_differs() {

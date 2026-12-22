@@ -10,6 +10,7 @@ An Omarchy shell plugin in QML. The command `usbpeek` does all the reading; the 
 ## Layout
 
 - `Panel.qml`: the icon and the popup.
+- `ThemeColors.qml`: the named colors of the theme.
 - `Usb.qml`: the processes `usbpeek watch --json` and `usbpeek show`, and what came and went.
 - `Model.js`: rows and rules worked out from the JSON. No QML, tested by `tests/`.
 - `i18n/`: the strings.

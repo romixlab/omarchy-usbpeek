@@ -12,7 +12,8 @@ Status: ✅ done, 🚧 partly done, 🐛 has a known bug, 📋 planned, 💡 ide
 - ✅ **PANEL-1 tree-and-details**: the live tree on the left, summary, interfaces, descriptors and HID reports on the right.
 - ✅ **PANEL-6 last-minute**: small bars for how busy each device was since the popup opened, up to a minute.
 - ✅ **PANEL-7 trouble-reason**: the popup and the tooltip say why the icon is urgent, and the device is marked in the tree.
-- 📋 **PANEL-2 filter**: `/` narrows the tree.
+- ✅ **PANEL-8 colors**: theme colors for speeds, device files and how busy a device is.
+- ✅ **PANEL-2 filter**: typing narrows the tree, with the hubs above a match kept.
 - 📋 **PANEL-3 raw-bytes**: the bytes beside each descriptor.
 - 📋 **PANEL-4 translations**: more languages than English.
 - ✅ **PANEL-5 full-text**: a tooltip with the whole of a text that is cut short.

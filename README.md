@@ -3,8 +3,9 @@
 This plugin adds a USB icon to the Omarchy bar. Click the icon to see the live tree of hubs and devices, and everything about the device you select.
 
 - The icon lights up for a moment when a device is plugged in or unplugged.
-- The icon turns to the alert color when a port reports too much current, or when a device reconnects three times within a minute. Opening the panel clears it.
+- The icon turns to the alert color when a port reports too much current, or when a device connects five times within a minute. The panel and the tooltip say why. Closing the panel clears it.
 - An unplugged device stays in the tree for a minute, struck through, so you can see what went away.
+- Colors show the speed of each device and how busy it is.
 - A device that supports USB 3 but runs at USB 2 speed is marked.
 
 The plugin only reads. It never resets, unbinds, or powers off a device, and it needs no root.
@@ -27,11 +28,12 @@ omarchy plugin add https://github.com/romixlab/omarchy-usbpeek --enable
 
 | Key | Action |
 |---|---|
-| Up and Down, or `k` and `j` | Move |
-| Left and Right, or `h` and `l` | Switch between the tree and the details |
+| Letters and digits | Filter the tree by name, id, serial number, class, driver, or device file |
+| Up and Down | Move |
+| Left and Right | Switch between the tree and the details |
 | Enter | Open or close a section, or copy a value |
-| `e` | Open or close every descriptor |
-| Escape | Close the panel |
+| Ctrl+E | Open or close every descriptor |
+| Escape | Clear the filter, then close the panel |
 
 ## Settings
 

@@ -18,7 +18,10 @@ Panel {
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
   readonly property int deviceCount: Model.count(usb.snapshot)
-  readonly property var tree: Model.treeRows(usb.snapshot, usb.gone, usb.fresh, setting("showRootHubs", false))
+  readonly property var places: Model.treeRows(usb.snapshot, usb.gone, usb.fresh, setting("showRootHubs", false))
+  // What is typed while the popup is open narrows the tree.
+  property string query: ""
+  readonly property var tree: Model.filtered(places, query)
   readonly property string installCommand: "cargo install --locked --git https://github.com/romixlab/usbpeek usbpeek_cli"
 
   // The selected place, and which side the keys act on.
@@ -56,7 +59,7 @@ Panel {
 
   // Descriptors are read only while somebody looks at them.
   function syncDevice() {
-    if (opened && treeIndex < 0 && tree.length > 0) selected = tree[0].path
+    if (opened && treeIndex < 0 && tree.length > 0) selected = Model.step(tree, "", 0)
     usb.describe(opened ? device : null)
   }
 
@@ -70,7 +73,28 @@ Panel {
   function move(dx, dy) {
     if (dx !== 0) { inDetails = dx > 0 && details.length > 0; return }
     if (inDetails) detailIndex = Math.max(0, Math.min(details.length - 1, detailIndex + dy))
-    else if (tree.length) select(tree[Math.max(0, Math.min(tree.length - 1, treeIndex + dy))].path)
+    else if (tree.length) select(Model.step(tree, selected, dy))
+  }
+
+  // Keys that act; every other key is typed into the filter.
+  function handleKey(event) {
+    var key = Util.readingKey(event)
+    if (key === Qt.Key_Escape) { if (query !== "") query = ""; else close() }
+    else if (key === Qt.Key_Tab || key === Qt.Key_Backtab) switchPanel(key === Qt.Key_Backtab || event.modifiers & Qt.ShiftModifier ? -1 : 1)
+    else if (key === Qt.Key_Down) move(0, 1)
+    else if (key === Qt.Key_Up) move(0, -1)
+    else if (key === Qt.Key_Right) move(1, 0)
+    else if (key === Qt.Key_Left) move(-1, 0)
+    else if (key === Qt.Key_Return || key === Qt.Key_Enter) { if (inDetails) activate(detailIndex); else move(1, 0) }
+    else if (key === Qt.Key_E && event.modifiers & Qt.ControlModifier) toggleAll()
+    else return
+    event.accepted = true
+  }
+
+  onQueryChanged: {
+    inDetails = false
+    // later: the tree follows the query first
+    Qt.callLater(function() { if (root.tree.length > 0) root.select(Model.step(root.tree, root.selected, 0)) })
   }
 
   // A heading was opened, down to row `last`.
@@ -105,7 +129,9 @@ Panel {
     if (opened) {
       inDetails = false
       usb.start()
+      colors.reload()
     } else {
+      query = ""
       // it was there to read while the popup was open
       usb.trouble = null
     }
@@ -136,6 +162,8 @@ Panel {
   }
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+
+  ThemeColors { id: colors }
 
   Usb {
     id: usb
@@ -188,20 +216,16 @@ Panel {
     contentWidth: panel.fittedContentWidth(Style.space(860))
     contentHeight: panel.fittedContentHeight(Style.space(460))
 
-    content: PanelKeyCatcher {
-      id: keys
+    content: FocusScope {
       anchors.fill: parent
-      onMoveRequested: function(dx, dy) { root.move(dx, dy) }
-      onActivateRequested: root.inDetails ? root.activate(root.detailIndex) : root.move(1, 0)
-      onCloseRequested: root.close()
-      onTabRequested: function(direction) { root.switchPanel(direction) }
-      onTextKey: function(t) { if (t === "e" || t === "E") root.toggleAll() }
+
+      Item { id: keys; Keys.onPressed: function(event) { root.handleKey(event) } }
 
       Column {
         anchors.centerIn: parent
         width: parent.width
         spacing: Style.space(10)
-        visible: usb.problem !== "" || root.tree.length === 0
+        visible: usb.problem !== "" || root.places.length === 0
 
         Label {
           width: parent.width
@@ -225,21 +249,49 @@ Panel {
         }
       }
 
+      // Outside of what hides, so that Escape works while there is no tree.
+      FilterInput {
+        id: filter
+        x: Style.space(8)
+        y: reason.height
+        width: treeView.width - Style.space(16)
+        height: Style.space(24)
+        verticalAlignment: TextInput.AlignVCenter
+        opacity: body.visible ? 1 : 0
+        keyHandler: keys
+        maximumLength: 100
+        color: root.accent
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.body
+        onTextChanged: if (text !== root.query) root.query = text
+        Connections {
+          target: root
+          function onQueryChanged() { if (filter.text !== root.query) filter.text = root.query }
+        }
+        Label {
+          anchors.verticalCenter: parent.verticalCenter
+          visible: filter.text === "" && filter.preeditText === ""
+          color: root.dim
+          text: strings.t("filter")
+        }
+      }
+
       Item {
+        id: body
         anchors.fill: parent
-        visible: usb.problem === "" && root.tree.length > 0
+        visible: usb.problem === "" && root.places.length > 0
 
         Label {
           id: reason
           anchors { left: parent.left; right: parent.right; top: parent.top }
-          height: text !== "" ? implicitHeight + Style.space(8) : 0
+          height: text !== "" ? Style.space(24) : 0
           color: root.urgent
           text: root.troubleText
         }
 
         ListView {
           id: treeView
-          anchors { left: parent.left; top: reason.bottom; bottom: footer.top; bottomMargin: Style.space(8) }
+          anchors { left: parent.left; top: reason.bottom; topMargin: filter.height + Style.space(4); bottom: footer.top; bottomMargin: Style.space(8) }
           width: Math.round(parent.width * 0.44)
           clip: true
           boundsBehavior: Flickable.StopAtBounds
@@ -253,6 +305,13 @@ Panel {
           }
           ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
+          Label {
+            anchors.centerIn: parent
+            visible: root.tree.length === 0
+            color: root.dim
+            text: strings.t("noMatch")
+          }
+
           delegate: CursorSurface {
             id: line
             required property var model
@@ -262,7 +321,7 @@ Panel {
             foreground: root.foreground
             current: index === root.treeIndex
             hasCursor: current && !root.inDetails
-            opacity: model.gone ? 0.45 : 1
+            opacity: model.gone || !model.match ? 0.45 : 1
 
             readonly property bool troubled: usb.trouble !== null && usb.trouble.path === model.path
             readonly property var heights: Model.heights(usb.lastMinute, model.path)
@@ -314,30 +373,47 @@ Panel {
                       anchors.bottom: parent.bottom
                       width: Style.space(3)
                       height: Math.max(1, modelData * bars.height)
-                      color: modelData > 0 ? Qt.alpha(root.accent, 0.5 + modelData / 2) : Qt.alpha(root.foreground, 0.25)
+                      color: modelData > 0 ? colors.load[Math.round(modelData * 8) - 1] : Qt.alpha(root.foreground, 0.25)
                     }
                   }
                 }
                 Label {
                   id: speed
                   anchors { right: parent.right; baseline: name.baseline }
-                  color: line.model.canDo ? root.urgent : root.dim
+                  color: colors.of(line.model.tone, root.dim)
                   text: line.model.speed
                 }
               }
-              Label {
+              Row {
                 width: parent.width
-                color: root.dim
-                font.pixelSize: Style.font.caption
-                text: {
-                  var d = line.model, parts = [d.path, d.id]
-                  if (d.gone) parts.push(strings.t("gone"))
-                  else if (d.fresh) parts.push(strings.t("new"))
-                  if (d.canDo) parts.push(strings.t("canDo").arg(d.canDo))
-                  if (d.overCurrent) parts.push(strings.t("overCurrent"))
-                  if (d.kind === "device" && !d.gone) parts.push(d.drivers || strings.t("noDriver"))
-                  if (d.nodes) parts.push(d.nodes)
-                  return parts.join("  ")
+                spacing: Style.space(8)
+                Label {
+                  width: Math.min(implicitWidth, parent.width - (files.visible ? files.width + parent.spacing : 0) - (slow.visible ? slow.width + parent.spacing : 0))
+                  color: root.dim
+                  font.pixelSize: Style.font.caption
+                  text: {
+                    var d = line.model, parts = [d.path, d.id]
+                    if (d.gone) parts.push(strings.t("gone"))
+                    else if (d.fresh) parts.push(strings.t("new"))
+                    if (d.overCurrent) parts.push(strings.t("overCurrent"))
+                    if (d.kind === "device" && !d.gone) parts.push(d.drivers || strings.t("noDriver"))
+                    return parts.join("  ")
+                  }
+                }
+                Label {
+                  id: slow
+                  visible: line.model.canDo !== ""
+                  color: colors.yellow
+                  font.pixelSize: Style.font.caption
+                  text: strings.t("canDo").arg(line.model.canDo)
+                }
+                Label {
+                  id: files
+                  visible: line.model.nodes !== ""
+                  width: Math.min(implicitWidth, parent.width / 2)
+                  color: colors.cyan
+                  font.pixelSize: Style.font.caption
+                  text: line.model.nodes
                 }
               }
             }
@@ -350,14 +426,14 @@ Panel {
 
         Rectangle {
           id: divider
-          anchors { left: treeView.right; leftMargin: Style.space(8); top: treeView.top; bottom: treeView.bottom }
+          anchors { left: treeView.right; leftMargin: Style.space(8); top: reason.bottom; bottom: treeView.bottom }
           width: Style.spacing.hairline
           color: Qt.alpha(root.foreground, 0.15)
         }
 
         ListView {
           id: detailView
-          anchors { left: divider.right; leftMargin: Style.space(8); right: parent.right; top: treeView.top; bottom: treeView.bottom }
+          anchors { left: divider.right; leftMargin: Style.space(8); right: parent.right; top: reason.bottom; bottom: treeView.bottom }
           clip: true
           boundsBehavior: Flickable.StopAtBounds
           model: detailModel
@@ -407,7 +483,7 @@ Panel {
             }
             Label {
               anchors { left: key.right; leftMargin: Style.space(8); right: parent.right; rightMargin: Style.space(10); verticalCenter: parent.verticalCenter }
-              color: fact.model.warning ? root.urgent : fact.head ? root.dim : root.foreground
+              color: fact.model.warning ? root.urgent : fact.head ? root.dim : colors.of(fact.model.tone, root.foreground)
               text: fact.model.warning || fact.model.value
             }
             MouseArea {

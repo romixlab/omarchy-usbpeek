@@ -36,5 +36,7 @@
   "powerBus": "%1 mA from the bus",
   "powerState": "Power state",
   "node": "Device file",
-  "hints": "Enter opens or copies   ← → change side   e opens all"
+  "filter": "Type to filter",
+  "noMatch": "Nothing matches",
+  "hints": "Enter opens or copies   ← → change side   Ctrl+E opens all   Esc clears or closes"
 }

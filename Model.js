@@ -87,8 +87,71 @@ function treeRows(snapshot, gone, fresh, showRootHubs) {
       overCurrent: overCurrent(device),
       gone: isGone,
       fresh: !isGone && !!fresh[device.path],
+      tone: speedTone(device.speed),
+      match: true,
+      words: searchText(device),
       freshAt: isGone ? 0 : fresh[device.path] || 0
     }
+  }
+}
+
+// The color group of a speed: up to full speed, high speed, or USB 3 and later.
+function speedTone(speed) {
+  if (!speed) return ""
+  return /G$/.test(speed) ? "super" : speed === "480M" ? "high" : "low"
+}
+
+// Everything of a device that the filter looks in.
+function searchText(device) {
+  var parts = [device.path, device.id, device.name, device.manufacturer, device.product, device.serial, device.vendor_name,
+    device.product_name, device.speed, device.class ? device.class.name : ""]
+  var interfaces = device.interfaces || []
+  for (var i = 0; i < interfaces.length; i++) {
+    var it = interfaces[i]
+    parts.push(it.name, it.driver, it.class ? it.class.name : "")
+    parts = parts.concat((it.nodes || []).map(function(n) { return n.name }))
+  }
+  return unique(parts).join(" ").toLowerCase()
+}
+
+// The rows that hold every word of `query`, and the hubs above them with `match` false.
+function filtered(rows, query) {
+  var words = String(query).toLowerCase().split(/\s+/).filter(function(w) { return w !== "" })
+  if (words.length === 0) return rows
+  var found = rows.filter(function(r) { return words.every(function(w) { return r.words.indexOf(w) >= 0 }) })
+  return rows.reduce(function(out, r) {
+    if (found.indexOf(r) >= 0) out.push(r)
+    else if (found.some(function(f) { return isAbove(r.path, f.path) })) out.push(Object.assign({}, r, { match: false }))
+    return out
+  }, [])
+}
+
+function isAbove(hub, path) {
+  var x = place(hub), y = place(path)
+  return x.length < y.length && x.every(function(n, i) { return n === y[i] })
+}
+
+// The place `by` matches away from `path`; the first match when `path` is not one. Empty when nothing matches.
+function step(rows, path, by) {
+  var matches = rows.filter(function(r) { return r.match }).map(function(r) { return r.path })
+  if (matches.length === 0) return ""
+  var at = matches.indexOf(path)
+  return at < 0 ? matches[0] : matches[Math.max(0, Math.min(matches.length - 1, at + by))]
+}
+
+// The named colors of a theme's colors.toml, also from a theme that only numbers them.
+function themeColors(text) {
+  var found = {}, lines = String(text || "").split("\n")
+  for (var i = 0; i < lines.length; i++) {
+    var match = lines[i].match(/^\s*(\w+)\s*=\s*["']?(#[0-9A-Fa-f]{6})\b/)
+    if (match) found[match[1]] = match[2]
+  }
+  return {
+    green: found.green || found.color2 || "",
+    yellow: found.yellow || found.color3 || "",
+    blue: found.blue || found.color4 || "",
+    magenta: found.magenta || found.color5 || "",
+    cyan: found.cyan || found.color6 || ""
   }
 }
 
@@ -216,11 +279,11 @@ function detailRows(device, detail, open, t) {
   function isOpen(key, byDefault) { return open[key] === undefined ? byDefault : open[key] }
   function head(key, label, value, depth, byDefault, warning) {
     var opened = isOpen(key, byDefault)
-    rows.push({ type: "head", key: key, label: label, value: value || "", depth: depth, open: opened, warning: warning || "" })
+    rows.push({ type: "head", key: key, label: label, value: value || "", depth: depth, open: opened, warning: warning || "", tone: "" })
     return opened
   }
-  function field(label, value, depth) {
-    if (value !== null && value !== undefined && value !== "") rows.push({ type: "field", key: "", label: label, value: String(value), depth: depth, open: false, warning: "" })
+  function field(label, value, depth, tone) {
+    if (value !== null && value !== undefined && value !== "") rows.push({ type: "field", key: "", label: label, value: String(value), depth: depth, open: false, warning: "", tone: tone || "" })
   }
   function blocks(list, prefix, depth) {
     for (var i = 0; i < list.length; i++) {
@@ -239,13 +302,13 @@ function detailRows(device, detail, open, t) {
     field(t("serial"), device.serial, 1)
     field(t("vendor"), device.vendor_name, 1)
     field(t("class"), device.class ? device.class.name : "", 1)
-    field(t("speed"), device.speed + (device.capable_of ? ", " + t("canDo").arg(device.capable_of) : ""), 1)
+    field(t("speed"), device.speed + (device.capable_of ? ", " + t("canDo").arg(device.capable_of) : ""), 1, speedTone(device.speed))
     field(t("usbVersion"), device.usb_version, 1)
     field(t("deviceVersion"), device.device_version, 1)
     if (device.max_power_ma !== null && device.max_power_ma !== undefined)
       field(t("power"), t(device.self_powered ? "powerSelf" : "powerBus").arg(device.max_power_ma), 1)
     field(t("powerState"), device.power_state, 1)
-    field(t("node"), device.node, 1)
+    field(t("node"), device.node, 1, "node")
   }
   var interfaces = device.interfaces || []
   if (interfaces.length && head("interfaces", t("interfaces"), "", 0, true)) {
