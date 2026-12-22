@@ -10,11 +10,13 @@ test:
 lint:
     omarchy plugin validate {{justfile_directory()}}
 
-# Link this checkout into the Omarchy shell and put the widget on the bar
+# Copy the plugin into the Omarchy shell, put it on the bar and restart the shell, which keeps old code in memory
 install:
-    ln -sfn {{justfile_directory()}} ~/.config/omarchy/plugins/io.github.romixlab.usbpeek
+    rsync -a --delete manifest.json *.qml Model.js i18n LICENSE-MIT LICENSE-APACHE ~/.config/omarchy/plugins/io.github.romixlab.usbpeek/
     omarchy plugin enable io.github.romixlab.usbpeek
+    omarchy restart shell
 
-# Bring this checkout up to main; the shell reloads by itself
+# Bring this checkout up to main and install it
 deploy:
     git pull --ff-only
+    just install

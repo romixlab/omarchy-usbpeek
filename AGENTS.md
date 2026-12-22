@@ -18,6 +18,8 @@ An Omarchy shell plugin in QML. The command `usbpeek` does all the reading; the 
 
 `just test`, `just lint`, `just install`. See the widget with `omarchy agent look plugin "$PWD"`.
 
+The shell runs the copy that `just install` makes. A plugin reload may keep old code, so judge a change only after the restart that recipe does.
+
 ## Rules
 
 - Names and strings of a device are untrusted: `Text.PlainText` everywhere, arguments as a list, never through a shell.
