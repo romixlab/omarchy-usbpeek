@@ -27,7 +27,8 @@ Panel {
   property int detailIndex: 0
   property var openKeys: ({})
   property string copied: ""
-  property bool flashing: false
+  // 1 is the accent color, 0 the normal one
+  property real glow: 0
 
   readonly property int treeIndex: {
     for (var i = 0; i < tree.length; i++) if (tree[i].path === selected) return i
@@ -93,29 +94,51 @@ Panel {
       inDetails = false
       usb.start()
     }
-    syncDevice()
+    Qt.callLater(syncDevice)
   }
-  onTreeChanged: syncDevice()
-  onDeviceChanged: syncDevice()
+  // later, not now: it may select a device, which these two depend on
+  onTreeChanged: Qt.callLater(syncDevice)
+  onDeviceChanged: Qt.callLater(syncDevice)
   onDetailsChanged: if (detailIndex >= details.length) detailIndex = Math.max(0, details.length - 1)
 
   Timer { id: copiedTimer; interval: 1500; onTriggered: root.copied = "" }
-  Timer { id: flash; interval: 1500; onTriggered: root.flashing = false }
+
+  // At once to the accent color, a moment there, then slowly back.
+  SequentialAnimation {
+    id: flash
+    PropertyAction { target: root; property: "glow"; value: 1 }
+    PauseAnimation { duration: 600 }
+    NumberAnimation { target: root; property: "glow"; to: 0; duration: Style.duration(2400); easing.type: Easing.OutCubic }
+  }
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
   Usb {
     id: usb
     goneMs: Math.max(0, Number(root.setting("goneSeconds", 60)) || 0) * 1000
-    onPlugged: { root.flashing = true; flash.restart() }
+    onPlugged: flash.restart()
   }
 
   component Label: Text {
+    id: label
     textFormat: Text.PlainText
     color: root.foreground
     font.family: root.fontFamily
     font.pixelSize: Style.font.bodySmall
     elide: Text.ElideRight
+
+    HoverHandler { id: hover }
+    // The whole text of a label that is cut short
+    Loader {
+      active: hover.hovered && label.truncated
+      sourceComponent: PanelToolTip {
+        parent: label
+        visible: true
+        width: Math.min(implicitWidth, Style.space(560))
+        text: label.text
+        fontFamily: root.fontFamily
+      }
+    }
   }
 
   BarIconButton {
@@ -125,7 +148,7 @@ Panel {
     text: "󰕓"
     labelText: root.setting("showCount", false) && !vertical ? Commons.I18n.formatNumber(root.deviceCount) : ""
     active: usb.alarm
-    foreground: root.flashing ? root.accent : root.barForeground
+    foreground: Util.mix(root.barForeground, root.accent, root.glow)
     tooltipText: usb.problem === "missing" ? strings.t("missing") : strings.tn("tooltip", root.deviceCount).arg(Commons.I18n.formatNumber(root.deviceCount))
     onPressed: root.toggle()
   }

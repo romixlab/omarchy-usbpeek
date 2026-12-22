@@ -4,7 +4,7 @@ Status: ✅ done, 🚧 partly done, 🐛 has a known bug, 📋 planned, 💡 ide
 
 ## BAR: the icon
 
-- 🚧 **BAR-1 bar-icon**: lights up on a plug or unplug, urgent on over-current or a device that keeps returning. Not yet seen with a real plug.
+- ✅ **BAR-1 bar-icon**: lights up on a plug or unplug, urgent on over-current or a device that keeps returning.
 - 📋 **BAR-2 notifications**: a desktop notification on a plug or unplug, off by default.
 
 ## PANEL: the popup
@@ -13,3 +13,4 @@ Status: ✅ done, 🚧 partly done, 🐛 has a known bug, 📋 planned, 💡 ide
 - 📋 **PANEL-2 filter**: `/` narrows the tree.
 - 📋 **PANEL-3 raw-bytes**: the bytes beside each descriptor.
 - 📋 **PANEL-4 translations**: more languages than English.
+- ✅ **PANEL-5 full-text**: a tooltip with the whole of a text that is cut short.

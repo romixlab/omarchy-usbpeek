@@ -6,5 +6,6 @@ Ids refer to [FEATURES.md](FEATURES.md).
 
 ### Added
 
-- USB icon that lights up on a plug or unplug and turns urgent on trouble (BAR-1).
+- USB icon that jumps to the accent color, then fades back, on a plug or unplug and turns urgent on trouble (BAR-1).
 - Panel with the live tree and the decoded descriptors of the selected device (PANEL-1).
+- Text that is cut short shows in full when the pointer rests on it (PANEL-5).
