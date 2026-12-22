@@ -85,9 +85,20 @@ function treeRows(snapshot, gone, fresh, showRootHubs) {
       nodes: nodes(device).join(" "),
       overCurrent: overCurrent(device),
       gone: isGone,
-      fresh: !isGone && !!fresh[device.path]
+      fresh: !isGone && !!fresh[device.path],
+      freshAt: isGone ? 0 : fresh[device.path] || 0
     }
   }
+}
+
+// The entries of `map` younger than `age`; the same map when none is older, so that nothing is redrawn.
+function young(map, now, age, timeOf) {
+  var out = {}, dropped = false
+  for (var path in map) {
+    if (now - timeOf(map[path]) < age) out[path] = map[path]
+    else dropped = true
+  }
+  return dropped ? out : map
 }
 
 // What the changes of one update mean for the bar: `plugged` when something came or went, `alarm` when a port

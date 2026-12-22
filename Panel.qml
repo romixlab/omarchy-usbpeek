@@ -227,6 +227,20 @@ Panel {
             hasCursor: current && !root.inDetails
             opacity: modelData.gone ? 0.45 : 1
 
+            // A new device fades from the accent color to the normal one. The rows are made anew at every change of
+            // the tree, so the fade goes on from where the time says it is.
+            property real glow: 0
+            NumberAnimation { id: fade; target: line; property: "glow"; to: 0 }
+            Component.onCompleted: {
+              if (!modelData.fresh) return
+              var left = Math.max(0, Math.min(1, 1 - (Date.now() - modelData.freshAt) / usb.freshMs))
+              glow = left
+              fade.duration = Style.duration(Math.round(left * usb.freshMs))
+              // with animations off it keeps the color until the mark goes
+              if (fade.duration > 0) fade.start()
+              else glow = 1
+            }
+
             Column {
               id: texts
               anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
@@ -242,7 +256,7 @@ Panel {
                   anchors { left: parent.left; right: speed.left; rightMargin: Style.space(8) }
                   font.pixelSize: Style.font.body
                   font.strikeout: line.modelData.gone
-                  color: line.modelData.fresh ? root.accent : root.foreground
+                  color: Util.mix(root.foreground, root.accent, line.glow)
                   text: line.modelData.name
                 }
                 Label {

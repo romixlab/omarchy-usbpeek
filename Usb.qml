@@ -8,6 +8,8 @@ Item {
   id: root
 
   property int goneMs: 60000
+  // how long a new device is marked
+  readonly property int freshMs: 6000
 
   property var snapshot: null
   property var gone: ({})
@@ -109,14 +111,9 @@ Item {
     repeat: true
     running: Object.keys(root.gone).length + Object.keys(root.fresh).length > 0
     onTriggered: {
-      var now = Date.now(), old = root.goneMs
-      function keep(map, time) {
-        var out = {}, dropped = false
-        for (var path in map) if (now - time(map[path]) < old) out[path] = map[path]; else dropped = true
-        return dropped ? out : map
-      }
-      root.gone = keep(root.gone, function(d) { return d.goneAt })
-      root.fresh = keep(root.fresh, function(t) { return t })
+      var now = Date.now()
+      root.gone = Model.young(root.gone, now, root.goneMs, function(d) { return d.goneAt })
+      root.fresh = Model.young(root.fresh, now, root.freshMs, function(t) { return t })
     }
   }
 }

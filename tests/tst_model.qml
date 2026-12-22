@@ -41,6 +41,14 @@ TestCase {
     compare(Model.judge(added, history, 500000).alarm, false)
   }
 
+  function test_marks_grow_old() {
+    function self(t) { return t }
+    var map = { "1-1.1": 1000, "1-1.2": 5000 }
+    verify(Model.young(map, 6000, 6000, self) === map)
+    compare(Model.young(map, 7000, 6000, self), { "1-1.2": 5000 })
+    compare(Model.young(map, 20000, 6000, self), {})
+  }
+
   function test_only_more_current_is_an_alarm() {
     function hub(n) { return device("1-1", { kind: "hub", ports: [{ number: 1, over_current_count: n, device: null }] }) }
     compare(Model.judge([{ what: "changed", device: hub(3), before: hub(2) }], {}, 0), { plugged: false, alarm: true })
