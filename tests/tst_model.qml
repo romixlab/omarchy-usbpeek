@@ -41,6 +41,34 @@ TestCase {
     compare(Model.judge(added, history, 500000).alarm, false)
   }
 
+  ListModel { id: list }
+
+  function test_sync_touches_only_what_differs() {
+    function fact(key, open) { return { type: "head", key: key, label: key, depth: 0, open: !!open, value: "" } }
+    list.clear()
+    Model.sync(list, [fact("a"), fact("b"), fact("c")], Model.sameFact)
+    var inserted = 0, removed = 0
+    function onInsert(parent, first, last) { inserted += last - first + 1 }
+    function onRemove(parent, first, last) { removed += last - first + 1 }
+    list.rowsInserted.connect(onInsert)
+    list.rowsRemoved.connect(onRemove)
+    Model.sync(list, [fact("a"), fact("b", true), fact("b1"), fact("b2"), fact("c")], Model.sameFact)
+    compare([inserted, removed, list.count, list.get(1).open, list.get(4).key], [2, 0, 5, true, "c"])
+    Model.sync(list, [fact("a"), fact("b"), fact("c")], Model.sameFact)
+    compare([inserted, removed, list.count, list.get(1).open], [2, 2, 3, false])
+    Model.sync(list, [], Model.sameFact)
+    compare(list.count, 0)
+    list.rowsInserted.disconnect(onInsert)
+    list.rowsRemoved.disconnect(onRemove)
+  }
+
+  function test_reveal_scrolls_no_further_than_needed() {
+    compare(Model.reveal(50, 100, 60, 120), 50)
+    compare(Model.reveal(50, 100, 120, 200), 100)
+    compare(Model.reveal(50, 100, 120, 400), 120)
+    compare(Model.lastOf([{ depth: 0 }, { depth: 1 }, { depth: 2 }, { depth: 1 }], 1), 2)
+  }
+
   function test_marks_grow_old() {
     function self(t) { return t }
     var map = { "1-1.1": 1000, "1-1.2": 5000 }

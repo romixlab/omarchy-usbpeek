@@ -8,5 +8,6 @@ Ids refer to [FEATURES.md](FEATURES.md).
 
 - USB icon that jumps to the accent color, then fades back, on a plug or unplug and turns urgent on trouble (BAR-1).
 - Panel with the live tree and the decoded descriptors of the selected device (PANEL-1).
+- Opening a group keeps the view in place, or scrolls just enough to show the group (PANEL-1).
 - A new device shows in the accent color in the tree and fades to normal within 6 seconds (PANEL-1).
 - Text that is cut short shows in full when the pointer rests on it (PANEL-5).

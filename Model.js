@@ -77,8 +77,8 @@ function treeRows(snapshot, gone, fresh, showRootHubs) {
       path: device.path,
       kind: device.kind,
       depth: Math.max(0, steps - (showRootHubs ? 1 : 2)),
-      name: device.name,
-      id: device.id,
+      name: device.name || "",
+      id: device.id || "",
       speed: device.speed || "",
       canDo: device.capable_of || "",
       drivers: drivers(device).join(", "),
@@ -89,6 +89,36 @@ function treeRows(snapshot, gone, fresh, showRootHubs) {
       freshAt: isGone ? 0 : fresh[device.path] || 0
     }
   }
+}
+
+// Turns the rows of a ListModel into `rows` by touching only what differs, so the view keeps its place. Rows are the
+// same when `same` says so; their other values are set where they changed.
+function sync(model, rows, same) {
+  var head = 0, tail = 0
+  while (head < model.count && head < rows.length && same(model.get(head), rows[head])) head++
+  while (tail < model.count - head && tail < rows.length - head
+         && same(model.get(model.count - 1 - tail), rows[rows.length - 1 - tail])) tail++
+  if (model.count - head - tail > 0) model.remove(head, model.count - head - tail)
+  if (rows.length - head - tail > 0) model.insert(head, rows.slice(head, rows.length - tail))
+  for (var i = 0; i < rows.length; i++) {
+    var old = model.get(i)
+    for (var key in rows[i]) if (old[key] !== rows[i][key]) model.setProperty(i, key, rows[i][key])
+  }
+}
+
+function samePlace(a, b) { return a.path === b.path }
+function sameFact(a, b) { return a.type === b.type && a.key === b.key && a.label === b.label && a.depth === b.depth }
+
+// The last row that belongs to the heading at `index`.
+function lastOf(rows, index) {
+  var last = index
+  while (last + 1 < rows.length && rows[last + 1].depth > rows[index].depth) last++
+  return last
+}
+
+// Where to scroll from `y` so that `top` to `bottom` shows: no further than needed, and never past `top`.
+function reveal(y, height, top, bottom) {
+  return Math.min(top, Math.max(y, bottom - height))
 }
 
 // The entries of `map` younger than `age`; the same map when none is older, so that nothing is redrawn.

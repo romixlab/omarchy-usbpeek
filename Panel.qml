@@ -64,6 +64,9 @@ Panel {
     else if (tree.length) select(tree[Math.max(0, Math.min(tree.length - 1, treeIndex + dy))].path)
   }
 
+  // A heading was opened, down to row `last`.
+  signal opening(int first, int last)
+
   function activate(index) {
     var row = details[index]
     if (!row) return
@@ -71,6 +74,7 @@ Panel {
     var next = Object.assign({}, openKeys)
     next[row.key] = !row.open
     openKeys = next
+    if (!row.open) opening(index, Model.lastOf(details, index))
   }
 
   function toggleAll() {
@@ -97,9 +101,18 @@ Panel {
     Qt.callLater(syncDevice)
   }
   // later, not now: it may select a device, which these two depend on
-  onTreeChanged: Qt.callLater(syncDevice)
+  onTreeChanged: {
+    Model.sync(treeModel, tree, Model.samePlace)
+    Qt.callLater(syncDevice)
+  }
   onDeviceChanged: Qt.callLater(syncDevice)
-  onDetailsChanged: if (detailIndex >= details.length) detailIndex = Math.max(0, details.length - 1)
+  onDetailsChanged: {
+    Model.sync(detailModel, details, Model.sameFact)
+    if (detailIndex >= details.length) detailIndex = Math.max(0, details.length - 1)
+  }
+
+  ListModel { id: treeModel }
+  ListModel { id: detailModel }
 
   Timer { id: copiedTimer; interval: 1500; onTriggered: root.copied = "" }
 
@@ -210,41 +223,46 @@ Panel {
           width: Math.round(parent.width * 0.44)
           clip: true
           boundsBehavior: Flickable.StopAtBounds
-          model: root.tree
-          currentIndex: root.treeIndex
-          highlightFollowsCurrentItem: false
-          onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+          model: treeModel
+          currentIndex: -1
+          Connections {
+            target: root
+            function onTreeIndexChanged() {
+              Qt.callLater(function() { if (root.treeIndex >= 0) treeView.positionViewAtIndex(root.treeIndex, ListView.Contain) })
+            }
+          }
           ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
           delegate: CursorSurface {
             id: line
-            required property var modelData
+            required property var model
             required property int index
             width: treeView.width
             height: texts.implicitHeight + Style.space(8)
             foreground: root.foreground
             current: index === root.treeIndex
             hasCursor: current && !root.inDetails
-            opacity: modelData.gone ? 0.45 : 1
+            opacity: model.gone ? 0.45 : 1
 
-            // A new device fades from the accent color to the normal one. The rows are made anew at every change of
-            // the tree, so the fade goes on from where the time says it is.
+            // A new device fades from the accent color to the normal one.
+            readonly property real freshAt: model.freshAt
             property real glow: 0
             NumberAnimation { id: fade; target: line; property: "glow"; to: 0 }
-            Component.onCompleted: {
-              if (!modelData.fresh) return
-              var left = Math.max(0, Math.min(1, 1 - (Date.now() - modelData.freshAt) / usb.freshMs))
+            function mark() {
+              fade.stop()
+              var left = freshAt > 0 ? Math.max(0, 1 - (Date.now() - freshAt) / usb.freshMs) : 0
               glow = left
               fade.duration = Style.duration(Math.round(left * usb.freshMs))
               // with animations off it keeps the color until the mark goes
               if (fade.duration > 0) fade.start()
-              else glow = 1
             }
+            onFreshAtChanged: mark()
+            Component.onCompleted: mark()
 
             Column {
               id: texts
               anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-              anchors.leftMargin: Style.space(8) + line.modelData.depth * Style.space(14)
+              anchors.leftMargin: Style.space(8) + line.model.depth * Style.space(14)
               anchors.rightMargin: Style.space(8)
               spacing: Style.space(1)
 
@@ -255,15 +273,15 @@ Panel {
                   id: name
                   anchors { left: parent.left; right: speed.left; rightMargin: Style.space(8) }
                   font.pixelSize: Style.font.body
-                  font.strikeout: line.modelData.gone
+                  font.strikeout: line.model.gone
                   color: Util.mix(root.foreground, root.accent, line.glow)
-                  text: line.modelData.name
+                  text: line.model.name
                 }
                 Label {
                   id: speed
                   anchors { right: parent.right; baseline: name.baseline }
-                  color: line.modelData.canDo ? root.urgent : root.dim
-                  text: line.modelData.speed
+                  color: line.model.canDo ? root.urgent : root.dim
+                  text: line.model.speed
                 }
               }
               Label {
@@ -271,7 +289,7 @@ Panel {
                 color: root.dim
                 font.pixelSize: Style.font.caption
                 text: {
-                  var d = line.modelData, parts = [d.path, d.id]
+                  var d = line.model, parts = [d.path, d.id]
                   if (d.gone) parts.push(strings.t("gone"))
                   else if (d.fresh) parts.push(strings.t("new"))
                   if (d.canDo) parts.push(strings.t("canDo").arg(d.canDo))
@@ -284,7 +302,7 @@ Panel {
             }
             MouseArea {
               anchors.fill: parent
-              onClicked: { root.inDetails = false; root.select(line.modelData.path) }
+              onClicked: { root.inDetails = false; root.select(line.model.path) }
             }
           }
         }
@@ -301,47 +319,55 @@ Panel {
           anchors { left: divider.right; leftMargin: Style.space(8); right: parent.right; top: parent.top; bottom: treeView.bottom }
           clip: true
           boundsBehavior: Flickable.StopAtBounds
-          model: root.details
-          currentIndex: root.detailIndex
-          highlightFollowsCurrentItem: false
-          onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
-          // the rows are made anew when one opens: stay where the person was
-          property real kept: 0
-          onContentYChanged: if (moving || !resetting) kept = contentY
-          property bool resetting: false
-          onModelChanged: {
-            resetting = true
-            Qt.callLater(function() {
-              detailView.contentY = Math.max(0, Math.min(detailView.kept, detailView.contentHeight - detailView.height))
-              detailView.resetting = false
-              detailView.positionViewAtIndex(root.detailIndex, ListView.Contain)
-            })
+          model: detailModel
+          currentIndex: -1
+          readonly property real rowHeight: Style.space(20)
+
+          NumberAnimation { id: scroll; target: detailView; property: "contentY"; duration: Style.duration(180); easing.type: Easing.OutCubic }
+          onMovementStarted: scroll.stop()
+
+          Connections {
+            target: root
+            function onSelectedChanged() { scroll.stop(); Qt.callLater(detailView.positionViewAtBeginning) }
+            function onDetailIndexChanged() {
+              scroll.stop()
+              if (root.detailIndex < detailView.count) detailView.positionViewAtIndex(root.detailIndex, ListView.Contain)
+            }
+            function onOpening(first, last) {
+              detailView.forceLayout()
+              var from = detailView.contentY - detailView.originY
+              var to = Model.reveal(from, detailView.height, first * detailView.rowHeight, (last + 1) * detailView.rowHeight)
+              if (to === from) return
+              scroll.stop()
+              scroll.to = detailView.originY + to
+              scroll.start()
+            }
           }
           ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
           delegate: CursorSurface {
             id: fact
-            required property var modelData
+            required property var model
             required property int index
-            readonly property bool head: modelData.type === "head"
+            readonly property bool head: model.type === "head"
             width: detailView.width
-            height: Style.space(20)
+            height: detailView.rowHeight
             foreground: root.foreground
             hasCursor: root.inDetails && index === root.detailIndex
 
             Label {
               id: key
-              x: Style.space(6) + fact.modelData.depth * Style.space(12)
+              x: Style.space(6) + fact.model.depth * Style.space(12)
               anchors.verticalCenter: parent.verticalCenter
               width: fact.head ? implicitWidth : Math.max(0, Style.space(190) - x)
               color: fact.head ? root.foreground : root.dim
-              font.bold: fact.head && fact.modelData.depth === 0
-              text: (fact.head ? (fact.modelData.open ? "▾ " : "▸ ") : "") + fact.modelData.label
+              font.bold: fact.head && fact.model.depth === 0
+              text: (fact.head ? (fact.model.open ? "▾ " : "▸ ") : "") + fact.model.label
             }
             Label {
               anchors { left: key.right; leftMargin: Style.space(8); right: parent.right; rightMargin: Style.space(10); verticalCenter: parent.verticalCenter }
-              color: fact.modelData.warning ? root.urgent : fact.head ? root.dim : root.foreground
-              text: fact.modelData.warning || fact.modelData.value
+              color: fact.model.warning ? root.urgent : fact.head ? root.dim : root.foreground
+              text: fact.model.warning || fact.model.value
             }
             MouseArea {
               anchors.fill: parent
