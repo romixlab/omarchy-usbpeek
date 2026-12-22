@@ -3,7 +3,8 @@
 // Everything the panel shows, worked out from the JSON of usbpeek. No QML here, so the tests run without a shell.
 
 var SCHEMA = 1
-var REPEATS_MAX = 3
+// Below this a device is taken to be reset or reflashed on purpose.
+var REPEATS_MAX = 5
 var REPEATS_WINDOW_MS = 60000
 
 // "1-1.4" as [1, 1, 4]; a root hub "usb1" as [1].
@@ -161,10 +162,11 @@ function young(map, now, age, timeOf) {
   return dropped ? out : map
 }
 
-// What the changes of one update mean for the bar: `plugged` when something came or went, `alarm` when a port
-// reported too much current or a device keeps coming back. `history` maps a place to the times it was added.
+// What the changes of one update mean for the bar: `plugged` when something came or went, `trouble` when a port reported
+// too much current or a device keeps coming back, with the device and the reason. `history` maps a place to the times it
+// was added.
 function judge(changes, history, now) {
-  var out = { plugged: false, alarm: false }
+  var out = { plugged: false, trouble: null }
   for (var i = 0; i < changes.length; i++) {
     var change = changes[i], path = change.device.path
     if (change.what !== "changed") out.plugged = true
@@ -172,11 +174,15 @@ function judge(changes, history, now) {
       var times = (history[path] || []).filter(function(t) { return now - t < REPEATS_WINDOW_MS })
       times.push(now)
       history[path] = times
-      if (times.length >= REPEATS_MAX) out.alarm = true
+      if (times.length >= REPEATS_MAX) out.trouble = trouble("repeats", times.length)
     }
-    if (change.what === "changed" && change.before && overCurrent(change.device) > overCurrent(change.before)) out.alarm = true
+    if (change.what === "changed" && change.before && overCurrent(change.device) > overCurrent(change.before)) out.trouble = trouble("overCurrent", 1)
   }
   return out
+
+  function trouble(why, times) {
+    return { why: why, path: path, name: change.device.name || path, times: times, at: now }
+  }
 }
 
 function textOf(block, name) {

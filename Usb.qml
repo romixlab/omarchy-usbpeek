@@ -16,7 +16,8 @@ Item {
   property var fresh: ({})
   property var detail: null
   property string problem: ""
-  property bool alarm: false
+  // Why the icon is urgent, as Model.judge says it, or null.
+  property var trouble: null
   // Whether the panel is open.
   property bool watched: false
   property var lastMinute: Model.emptyHistory()
@@ -66,7 +67,7 @@ Item {
     gone = nextGone
     fresh = nextFresh
     var verdict = Model.judge(changes, history, now)
-    if (verdict.alarm) alarm = true
+    if (verdict.trouble) trouble = verdict.trouble
     if (verdict.plugged) plugged()
   }
 

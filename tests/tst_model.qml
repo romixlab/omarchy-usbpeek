@@ -33,12 +33,12 @@ TestCase {
     compare(rows.map(function(r) { return r.fresh }), [false, true, false, false])
   }
 
-  function test_three_returns_in_a_minute_are_an_alarm() {
+  function test_five_returns_in_a_minute_are_trouble() {
     var history = {}, added = [{ what: "added", device: device("1-1.1") }]
-    compare(Model.judge(added, history, 0), { plugged: true, alarm: false })
-    compare(Model.judge(added, history, 1000).alarm, false)
-    compare(Model.judge(added, history, 2000).alarm, true)
-    compare(Model.judge(added, history, 500000).alarm, false)
+    compare(Model.judge(added, history, 0), { plugged: true, trouble: null })
+    for (var i = 1; i < 4; i++) compare(Model.judge(added, history, i * 1000).trouble, null)
+    compare(Model.judge(added, history, 4000).trouble, { why: "repeats", path: "1-1.1", name: "Example 1-1.1", times: 5, at: 4000 })
+    compare(Model.judge(added, history, 500000).trouble, null)
   }
 
   ListModel { id: list }
@@ -77,10 +77,10 @@ TestCase {
     compare(Model.young(map, 20000, 6000, self), {})
   }
 
-  function test_only_more_current_is_an_alarm() {
+  function test_only_more_current_is_trouble() {
     function hub(n) { return device("1-1", { kind: "hub", ports: [{ number: 1, over_current_count: n, device: null }] }) }
-    compare(Model.judge([{ what: "changed", device: hub(3), before: hub(2) }], {}, 0), { plugged: false, alarm: true })
-    compare(Model.judge([{ what: "changed", device: hub(2), before: hub(2) }], {}, 0), { plugged: false, alarm: false })
+    compare(Model.judge([{ what: "changed", device: hub(3), before: hub(2) }], {}, 7), { plugged: false, trouble: { why: "overCurrent", path: "1-1", name: "Example 1-1", times: 1, at: 7 } })
+    compare(Model.judge([{ what: "changed", device: hub(2), before: hub(2) }], {}, 0), { plugged: false, trouble: null })
   }
 
   function test_details_fold() {

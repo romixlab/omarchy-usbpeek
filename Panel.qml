@@ -42,6 +42,15 @@ Panel {
   }
   readonly property var details: Model.detailRows(device, usb.detail, openKeys, strings.t)
 
+  // The name goes in last: a device chooses it, and it may hold a placeholder.
+  readonly property string troubleText: {
+    var trouble = usb.trouble
+    if (!trouble) return ""
+    var time = Qt.locale(Commons.I18n.formatLocale).toString(new Date(trouble.at), "HH:mm")
+    if (trouble.why === "overCurrent") return strings.t("troubleOverCurrent").arg(time).arg(trouble.name)
+    return strings.tn("troubleRepeats", trouble.times).arg(Commons.I18n.formatNumber(trouble.times)).arg(time).arg(trouble.name)
+  }
+
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
@@ -94,9 +103,11 @@ Panel {
 
   onOpenedChanged: {
     if (opened) {
-      usb.alarm = false
       inDetails = false
       usb.start()
+    } else {
+      // it was there to read while the popup was open
+      usb.trouble = null
     }
     Qt.callLater(syncDevice)
   }
@@ -161,9 +172,9 @@ Panel {
     bar: root.bar
     text: "󰕓"
     labelText: root.setting("showCount", false) && !vertical ? Commons.I18n.formatNumber(root.deviceCount) : ""
-    active: usb.alarm
+    active: usb.trouble !== null
     foreground: Util.mix(root.barForeground, root.accent, root.glow)
-    tooltipText: usb.problem === "missing" ? strings.t("missing") : strings.tn("tooltip", root.deviceCount).arg(Commons.I18n.formatNumber(root.deviceCount))
+    tooltipText: usb.problem === "missing" ? strings.t("missing") : root.troubleText !== "" ? root.troubleText : strings.tn("tooltip", root.deviceCount).arg(Commons.I18n.formatNumber(root.deviceCount))
     onPressed: root.toggle()
   }
 
@@ -218,9 +229,17 @@ Panel {
         anchors.fill: parent
         visible: usb.problem === "" && root.tree.length > 0
 
+        Label {
+          id: reason
+          anchors { left: parent.left; right: parent.right; top: parent.top }
+          height: text !== "" ? implicitHeight + Style.space(8) : 0
+          color: root.urgent
+          text: root.troubleText
+        }
+
         ListView {
           id: treeView
-          anchors { left: parent.left; top: parent.top; bottom: footer.top; bottomMargin: Style.space(8) }
+          anchors { left: parent.left; top: reason.bottom; bottom: footer.top; bottomMargin: Style.space(8) }
           width: Math.round(parent.width * 0.44)
           clip: true
           boundsBehavior: Flickable.StopAtBounds
@@ -245,6 +264,7 @@ Panel {
             hasCursor: current && !root.inDetails
             opacity: model.gone ? 0.45 : 1
 
+            readonly property bool troubled: usb.trouble !== null && usb.trouble.path === model.path
             readonly property var heights: Model.heights(usb.lastMinute, model.path)
 
             // A new device fades from the accent color to the normal one.
@@ -277,7 +297,7 @@ Panel {
                   anchors { left: parent.left; right: bars.visible ? bars.left : speed.left; rightMargin: Style.space(8) }
                   font.pixelSize: Style.font.body
                   font.strikeout: line.model.gone
-                  color: Util.mix(root.foreground, root.accent, line.glow)
+                  color: line.troubled ? root.urgent : Util.mix(root.foreground, root.accent, line.glow)
                   text: line.model.name
                 }
                 // The last minute, a bar for every four seconds
@@ -330,14 +350,14 @@ Panel {
 
         Rectangle {
           id: divider
-          anchors { left: treeView.right; leftMargin: Style.space(8); top: parent.top; bottom: treeView.bottom }
+          anchors { left: treeView.right; leftMargin: Style.space(8); top: treeView.top; bottom: treeView.bottom }
           width: Style.spacing.hairline
           color: Qt.alpha(root.foreground, 0.15)
         }
 
         ListView {
           id: detailView
-          anchors { left: divider.right; leftMargin: Style.space(8); right: parent.right; top: parent.top; bottom: treeView.bottom }
+          anchors { left: divider.right; leftMargin: Style.space(8); right: parent.right; top: treeView.top; bottom: treeView.bottom }
           clip: true
           boundsBehavior: Flickable.StopAtBounds
           model: detailModel

@@ -10,6 +10,8 @@
   "gone": "unplugged",
   "new": "new",
   "canDo": "can do %1",
+  "troubleRepeats": { "one": "%3 connected %1 time within a minute, last at %2", "other": "%3 connected %1 times within a minute, last at %2" },
+  "troubleOverCurrent": "%2 reported too much current on a port at %1",
   "overCurrent": "too much current",
   "noDriver": "no driver",
   "copied": "Copied",
