@@ -95,7 +95,8 @@ Item {
       running = true
     }
     onRunningChanged: if (!running) next()
-    command: ["usbpeek", "show", root.wanted.path, "--json"]
+    // Asking a device would wake it on every click.
+    command: ["usbpeek", "show", root.wanted.path, "--json", "--no-requests"]
     stdout: StdioCollector {
       onStreamFinished: {
         var answer

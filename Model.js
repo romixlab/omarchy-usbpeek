@@ -223,19 +223,26 @@ function detailRows(device, detail, open, t) {
   if (detail) {
     if (detail.descriptors.length && head("descriptors", t("descriptors"), "", 0, true)) blocks(detail.descriptors, "d", 1)
     if (detail.bos && detail.bos.length && head("capabilities", t("capabilities"), "", 0, true)) blocks(detail.bos, "b", 1)
+    var reports = detail.reports || []
+    if (reports.length && head("reports", t("reports"), "", 0, false)) {
+      for (var r = 0; r < reports.length; r++) {
+        if (reports.length > 1) field(t("interface"), reports[r].interface, 1)
+        blocks(reports[r].items, "r/" + r, 1)
+      }
+    }
   }
   return rows
 }
 
 // Every key that can be open, for "open all".
 function allKeys(detail) {
-  var keys = ["summary", "interfaces", "descriptors", "capabilities"]
+  var keys = ["summary", "interfaces", "descriptors", "capabilities", "reports"]
   function walk(list, prefix) {
     for (var i = 0; i < list.length; i++) {
       keys.push(prefix + "/" + i)
       walk(list[i].children || [], prefix + "/" + i)
     }
   }
-  if (detail) { walk(detail.descriptors, "d"); walk(detail.bos || [], "b") }
+  if (detail) { walk(detail.descriptors, "d"); walk(detail.bos || [], "b"); (detail.reports || []).forEach(function(r, i) { walk(r.items, "r/" + i) }) }
   return keys
 }

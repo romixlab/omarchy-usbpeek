@@ -91,7 +91,17 @@ TestCase {
     var open = Model.detailRows(device("1-1.1"), detail, { "d/0": true, "d/0/0": true }, t)
     compare(open[open.length - 1].value, "1 IN  (129)")
     compare(open[open.length - 2].warning, "too short")
-    compare(Model.allKeys(detail).slice(4), ["d/0", "d/0/0"])
+    compare(Model.allKeys(detail).slice(5), ["d/0", "d/0/0"])
+  }
+
+  function test_hid_reports_are_folded() {
+    var item = { name: "Collection", fields: [{ name: "Type", value: 1, text: "Application" }], children: [] }
+    var detail = { descriptors: [], bos: [], reports: [{ interface: 2, items: [item] }] }
+    var closed = Model.detailRows(device("1-1.1"), detail, {}, t)
+    compare(closed[closed.length - 1].key, "reports")
+    var open = Model.detailRows(device("1-1.1"), detail, { "reports": true, "r/0/0": true }, t)
+    compare(open[open.length - 1].value, "Application  (1)")
+    compare(Model.allKeys(detail).slice(5), ["r/0/0"])
   }
 
   function test_only_places_become_arguments() {

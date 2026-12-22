@@ -17,6 +17,8 @@
   "interfaces": "Interfaces",
   "descriptors": "Descriptors",
   "capabilities": "Device capabilities",
+  "reports": "HID reports",
+  "interface": "Interface",
   "place": "Place",
   "id": "Id",
   "manufacturer": "Manufacturer",

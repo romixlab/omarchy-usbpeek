@@ -9,7 +9,7 @@ Status: ✅ done, 🚧 partly done, 🐛 has a known bug, 📋 planned, 💡 ide
 
 ## PANEL: the popup
 
-- ✅ **PANEL-1 tree-and-details**: the live tree on the left, summary, interfaces and descriptors on the right.
+- ✅ **PANEL-1 tree-and-details**: the live tree on the left, summary, interfaces, descriptors and HID reports on the right.
 - 📋 **PANEL-2 filter**: `/` narrows the tree.
 - 📋 **PANEL-3 raw-bytes**: the bytes beside each descriptor.
 - 📋 **PANEL-4 translations**: more languages than English.
