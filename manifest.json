@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.romixlab.usbpeek",
+  "name": "USB Tree",
+  "version": "0.1.0",
+  "author": "romixlab",
+  "license": "MIT OR Apache-2.0",
+  "description": "The live USB tree with every descriptor of a device decoded. Needs the usbpeek command. Reads only, and needs no root.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "USB Tree",
+    "description": "USB icon that lights up when a device is plugged in or unplugged. Click for the live tree and everything about each device.",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": { "showCount": false, "showRootHubs": false, "goneSeconds": 60 },
+    "schema": [
+      { "key": "showCount", "type": "boolean", "label": "Number of devices on the bar", "defaultValue": false },
+      { "key": "showRootHubs", "type": "boolean", "label": "Show root hubs in the tree", "defaultValue": false },
+      { "key": "goneSeconds", "type": "integer", "label": "Keep unplugged devices (seconds)", "min": 0, "max": 3600, "step": 10, "defaultValue": 60, "description": "How long a device stays in the tree, greyed, after it is unplugged." }
+    ]
+  }
+}

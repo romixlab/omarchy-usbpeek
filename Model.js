@@ -1,0 +1,200 @@
+.pragma library
+
+// Everything the panel shows, worked out from the JSON of usbpeek. No QML here, so the tests run without a shell.
+
+var SCHEMA = 1
+var REPEATS_MAX = 3
+var REPEATS_WINDOW_MS = 60000
+
+// "1-1.4" as [1, 1, 4]; a root hub "usb1" as [1].
+function place(path) {
+  return String(path).replace(/^usb/, "").split(/[-.]/).map(Number)
+}
+
+function isPath(path) {
+  return /^(usb\d+|\d+-\d+(\.\d+)*)$/.test(String(path))
+}
+
+function comparePlaces(a, b) {
+  var x = place(a), y = place(b)
+  for (var i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] - y[i]
+  return x.length - y.length
+}
+
+// Every device of a snapshot, hubs before what is behind them.
+function devices(snapshot) {
+  var out = []
+  function visit(device) {
+    out.push(device)
+    var ports = device.ports || []
+    for (var i = 0; i < ports.length; i++) if (ports[i].device) visit(ports[i].device)
+  }
+  var roots = snapshot && snapshot.root_hubs ? snapshot.root_hubs : []
+  for (var i = 0; i < roots.length; i++) visit(roots[i])
+  return out
+}
+
+function count(snapshot) {
+  return devices(snapshot).filter(function(d) { return d.kind === "device" }).length
+}
+
+function unique(list) {
+  return list.filter(function(item, i) { return item && list.indexOf(item) === i })
+}
+
+function drivers(device) {
+  return unique((device.interfaces || []).map(function(i) { return i.driver }))
+}
+
+// The device files that a person looks for.
+function nodes(device) {
+  var all = []
+  var interfaces = device.interfaces || []
+  for (var i = 0; i < interfaces.length; i++) all = all.concat(interfaces[i].nodes || [])
+  var wanted = all.filter(function(n) {
+    return n.subsystem === "tty" || n.subsystem === "video4linux" || n.subsystem === "net"
+      || (n.subsystem === "block" && !/\d$/.test(n.name))
+  })
+  return unique(wanted.map(function(n) { return n.name }))
+}
+
+function overCurrent(device) {
+  return (device.ports || []).reduce(function(sum, p) { return sum + (p.over_current_count || 0) }, 0)
+}
+
+// The rows of the tree. `gone` maps a place to the device that was there, `fresh` marks the places of new devices.
+function treeRows(snapshot, gone, fresh, showRootHubs) {
+  var present = {}
+  var rows = devices(snapshot).map(function(d) { present[d.path] = true; return row(d, false) })
+  for (var path in gone) if (!present[path]) rows.push(row(gone[path], true))
+  rows = rows.filter(function(r) { return showRootHubs || r.kind !== "root_hub" })
+  rows.sort(function(a, b) { return comparePlaces(a.path, b.path) })
+  return rows
+
+  function row(device, isGone) {
+    var steps = place(device.path).length
+    return {
+      path: device.path,
+      kind: device.kind,
+      depth: Math.max(0, steps - (showRootHubs ? 1 : 2)),
+      name: device.name,
+      id: device.id,
+      speed: device.speed || "",
+      canDo: device.capable_of || "",
+      drivers: drivers(device).join(", "),
+      nodes: nodes(device).join(" "),
+      overCurrent: overCurrent(device),
+      gone: isGone,
+      fresh: !isGone && !!fresh[device.path]
+    }
+  }
+}
+
+// What the changes of one update mean for the bar: `plugged` when something came or went, `alarm` when a port
+// reported too much current or a device keeps coming back. `history` maps a place to the times it was added.
+function judge(changes, history, now) {
+  var out = { plugged: false, alarm: false }
+  for (var i = 0; i < changes.length; i++) {
+    var change = changes[i], path = change.device.path
+    if (change.what !== "changed") out.plugged = true
+    if (change.what === "added") {
+      var times = (history[path] || []).filter(function(t) { return now - t < REPEATS_WINDOW_MS })
+      times.push(now)
+      history[path] = times
+      if (times.length >= REPEATS_MAX) out.alarm = true
+    }
+    if (change.what === "changed" && change.before && overCurrent(change.device) > overCurrent(change.before)) out.alarm = true
+  }
+  return out
+}
+
+function textOf(block, name) {
+  var fields = block.fields || []
+  for (var i = 0; i < fields.length; i++) if (fields[i].name === name) return fields[i].text || String(fields[i].value)
+  return ""
+}
+
+// The words beside a folded descriptor.
+function blockSummary(block) {
+  var names = {
+    "Configuration": ["bMaxPower"],
+    "Interface": ["bInterfaceNumber", "bInterfaceClass", "iInterface"],
+    "Interface association": ["bFunctionClass"],
+    "Endpoint": ["bEndpointAddress", "bmAttributes", "wMaxPacketSize"]
+  }[block.name] || []
+  return names.map(function(n) { return textOf(block, n) }).filter(function(t) { return t && t !== "none" }).join(", ")
+}
+
+function fieldValue(field) {
+  var number = field.value === null || field.value === undefined ? "" : String(field.value)
+  if (!field.text) return number
+  return number && field.text !== number ? field.text + "  (" + number + ")" : field.text
+}
+
+// The rows of the right side. `detail` is the answer of `usbpeek show`, null until it is there. `open` maps the key
+// of a section or descriptor to whether it is open; `t` translates.
+function detailRows(device, detail, open, t) {
+  var rows = []
+  if (!device) return rows
+  function isOpen(key, byDefault) { return open[key] === undefined ? byDefault : open[key] }
+  function head(key, label, value, depth, byDefault, warning) {
+    var opened = isOpen(key, byDefault)
+    rows.push({ type: "head", key: key, label: label, value: value || "", depth: depth, open: opened, warning: warning || "" })
+    return opened
+  }
+  function field(label, value, depth) {
+    if (value !== null && value !== undefined && value !== "") rows.push({ type: "field", key: "", label: label, value: String(value), depth: depth, open: false, warning: "" })
+  }
+  function blocks(list, prefix, depth) {
+    for (var i = 0; i < list.length; i++) {
+      var key = prefix + "/" + i, block = list[i]
+      if (!head(key, block.name, blockSummary(block), depth, false, (block.warnings || []).join("; "))) continue
+      for (var f = 0; f < block.fields.length; f++) field(block.fields[f].name, fieldValue(block.fields[f]), depth + 1)
+      blocks(block.children || [], key, depth + 1)
+    }
+  }
+
+  if (head("summary", t("summary"), "", 0, true)) {
+    field(t("place"), device.path, 1)
+    field(t("id"), device.id, 1)
+    field(t("manufacturer"), device.manufacturer, 1)
+    field(t("product"), device.product, 1)
+    field(t("serial"), device.serial, 1)
+    field(t("vendor"), device.vendor_name, 1)
+    field(t("class"), device.class ? device.class.name : "", 1)
+    field(t("speed"), device.speed + (device.capable_of ? ", " + t("canDo").arg(device.capable_of) : ""), 1)
+    field(t("usbVersion"), device.usb_version, 1)
+    field(t("deviceVersion"), device.device_version, 1)
+    if (device.max_power_ma !== null && device.max_power_ma !== undefined)
+      field(t("power"), t(device.self_powered ? "powerSelf" : "powerBus").arg(device.max_power_ma), 1)
+    field(t("powerState"), device.power_state, 1)
+    field(t("node"), device.node, 1)
+  }
+  var interfaces = device.interfaces || []
+  if (interfaces.length && head("interfaces", t("interfaces"), "", 0, true)) {
+    for (var i = 0; i < interfaces.length; i++) {
+      var it = interfaces[i]
+      var parts = [it.name, it.class ? it.class.name : "", it.driver || t("noDriver")]
+      parts = parts.concat((it.nodes || []).map(function(n) { return n.node || n.name }))
+      field(String(it.number), parts.filter(function(p) { return !!p }).join(", "), 1)
+    }
+  }
+  if (detail) {
+    if (detail.descriptors.length && head("descriptors", t("descriptors"), "", 0, true)) blocks(detail.descriptors, "d", 1)
+    if (detail.bos && detail.bos.length && head("capabilities", t("capabilities"), "", 0, true)) blocks(detail.bos, "b", 1)
+  }
+  return rows
+}
+
+// Every key that can be open, for "open all".
+function allKeys(detail) {
+  var keys = ["summary", "interfaces", "descriptors", "capabilities"]
+  function walk(list, prefix) {
+    for (var i = 0; i < list.length; i++) {
+      keys.push(prefix + "/" + i)
+      walk(list[i].children || [], prefix + "/" + i)
+    }
+  }
+  if (detail) { walk(detail.descriptors, "d"); walk(detail.bos || [], "b") }
+  return keys
+}

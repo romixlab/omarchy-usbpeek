@@ -1,0 +1,28 @@
+# Working on USB Tree
+
+An Omarchy shell plugin in QML. The command `usbpeek` does all the reading; the plugin only shows it.
+
+## Records
+
+- [FEATURES.md](FEATURES.md) is the only place for status, updated in the commit that changes the code.
+- [CHANGELOG.md](CHANGELOG.md) gets one line of at most 20 words for each change a user notices, under `[Unreleased]`.
+
+## Layout
+
+- `Panel.qml`: the icon and the popup.
+- `Usb.qml`: the processes `usbpeek watch --json` and `usbpeek show`, and what came and went.
+- `Model.js`: rows and rules worked out from the JSON. No QML, tested by `tests/`.
+- `i18n/`: the strings.
+
+## Commands
+
+`just test`, `just lint`, `just install`. See the widget with `omarchy agent look plugin "$PWD"`.
+
+## Rules
+
+- Names and strings of a device are untrusted: `Text.PlainText` everywhere, arguments as a list, never through a shell.
+- Never write to a device or to sysfs.
+- No polling. The watch sleeps in the kernel, and timers run only while something fades.
+- `Model.SCHEMA` is the JSON schema this plugin reads. A newer one shows a message, never wrong data.
+- Property names never start with `on` and a capital: QML takes them for signal handlers.
+- Everything here is public: no private names, paths or device dumps.
