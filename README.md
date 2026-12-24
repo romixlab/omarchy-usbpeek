@@ -1,5 +1,7 @@
 # USB Tree for Omarchy
 
+![The tree of USB devices on the left, and the details of the selected device on the right](preview.png)
+
 This plugin adds a USB icon to the Omarchy bar. Click the icon to see the live tree of hubs and devices, and everything about the device you select.
 
 - The icon lights up for a moment when a device is plugged in or unplugged.
@@ -12,16 +14,25 @@ The plugin only reads. It never resets, unbinds, or powers off a device, and it 
 
 ## Install the plugin
 
-The plugin shows what the [`usbpeek`](https://github.com/romixlab/usbpeek) command reports, so install that command first:
+The plugin shows what the [`usbpeek`](https://github.com/romixlab/usbpeek) command reports, so install that command first. You need a [Rust toolchain](https://rustup.rs). The names of vendors come from the package `hwdata`, which is optional.
 
 ```sh
-cargo install --locked --git https://github.com/romixlab/usbpeek usbpeek_cli
+cargo install --locked --git https://github.com/romixlab/usbpeek --rev 8fdda48ca5fd2f4e46d3394e025ed4eb671c45ca usbpeek_cli
 ```
 
 Then add the plugin:
 
 ```sh
 omarchy plugin add https://github.com/romixlab/omarchy-usbpeek --enable
+```
+
+## Remove the plugin
+
+Remove the plugin, and then the command:
+
+```sh
+omarchy plugin remove io.github.romixlab.usbpeek
+cargo uninstall usbpeek_cli
 ```
 
 ## Use the keyboard

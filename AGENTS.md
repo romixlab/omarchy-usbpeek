@@ -14,6 +14,9 @@ An Omarchy shell plugin in QML. The command `usbpeek` does all the reading; the 
 - `Usb.qml`: the processes `usbpeek watch --json` and `usbpeek show`, and what came and went.
 - `Model.js`: rows and rules worked out from the JSON. No QML, tested by `tests/`.
 - `i18n/`: the strings.
+- `preview.png`: the picture for the plugin store, drawn from invented devices.
+
+The commit of `usbpeek` to install stands in `Panel.qml` and `README.md`. Change both together.
 
 ## Commands
 

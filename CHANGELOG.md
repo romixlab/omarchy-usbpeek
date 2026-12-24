@@ -16,4 +16,5 @@ Ids refer to [FEATURES.md](FEATURES.md).
 - The popup and the tooltip say why the icon is urgent, and the device is marked in the tree (PANEL-7).
 - Typing while the popup is open filters the tree; Ctrl+E now opens every descriptor, instead of `e` (PANEL-2).
 - Speeds, device files and activity bars have colors of the theme (PANEL-8).
+- The install command names an exact commit of `usbpeek`, and the README says how to remove the plugin.
 - Text that is cut short shows in full when the pointer rests on it (PANEL-5).
