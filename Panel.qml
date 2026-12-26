@@ -22,7 +22,7 @@ Panel {
   // What is typed while the popup is open narrows the tree.
   property string query: ""
   readonly property var tree: Model.filtered(places, query)
-  readonly property string installCommand: "cargo install --locked usbpeek_cli@0.1.0"
+  readonly property string installCommand: "cargo install --locked usbpeek_cli@0.1.1"
 
   // The selected place, and which side the keys act on.
   property string selected: ""
