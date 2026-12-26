@@ -6,6 +6,8 @@
   "loading": "Reading the USB tree",
   "missing": "The usbpeek command does not run",
   "missingHint": "Install it, then open this panel again. Click the command to copy it.",
+  "noAnswer": "usbpeek gave no answer",
+  "tooMuch": "usbpeek sent too much data",
   "tooNew": "This widget is too old for the installed usbpeek. Update the widget.",
   "gone": "unplugged",
   "new": "new",

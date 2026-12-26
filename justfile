@@ -2,9 +2,16 @@
 default:
     @just --list
 
-# The model's tests, without a shell or a screen. Needs Qt 6 with Qt Quick Test
-test:
+# All tests, without a screen
+test: test-model test-processes
+
+# The model's tests. Needs Qt 6 with Qt Quick Test
+test-model:
     QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -input tests -o -,txt
+
+# The processes against a fake usbpeek that hangs or never stops printing. Needs Quickshell
+test-processes:
+    tests/processes/run.sh
 
 # Check the manifest as Omarchy does
 lint:

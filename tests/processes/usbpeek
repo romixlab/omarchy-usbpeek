@@ -1,0 +1,17 @@
+#!/bin/sh
+# A usbpeek that misbehaves on demand: `watch` as FAKE_WATCH says, `show` by the place that is asked for.
+device() { printf '{"path":"%s","address":5,"kind":"device","name":"Example","ports":[]}' "$1"; }
+hang() { trap '' TERM; exec sleep 60; }
+flood() { exec cat /dev/zero; }
+
+case "$1 $2" in
+  "watch --json")
+    case "$FAKE_WATCH" in hang) hang ;; flood) flood ;; esac
+    printf '{"type":"snapshot","schema":1,"root_hubs":[%s]}\n' "$(device usb1)"
+    exec sleep 60 ;;
+  "top --json") flood ;;
+  "show 1-1") printf '{"schema":1,"device":%s,"descriptors":[],"bos":[],"reports":[]}\n' "$(device 1-1)" ;;
+  "show 1-2") hang ;;
+  "show 1-3") flood ;;
+  "show 1-4") exit 1 ;;
+esac

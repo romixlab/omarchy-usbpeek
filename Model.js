@@ -3,9 +3,20 @@
 // Everything the panel shows, worked out from the JSON of usbpeek. No QML here, so the tests run without a shell.
 
 var SCHEMA = 1
+// The most that one answer or one line of usbpeek may hold. A tree of 30 devices takes about 0.1 MB.
+var OUTPUT_MAX = 4 * 1024 * 1024
 // Below this a device is taken to be reset or reflashed on purpose.
 var REPEATS_MAX = 5
 var REPEATS_WINDOW_MS = 60000
+
+// The whole lines in `held` and `chunk` together, and the start of the next one as `held`. A line longer than `max` ends
+// it: `tooLong` is set and nothing is held any more.
+function splitLines(held, chunk, max) {
+  var parts = chunk.split("\n")
+  parts[0] = held + parts[0]
+  for (var i = 0; i < parts.length; i++) if (parts[i].length > max) return { lines: parts.slice(0, i), held: "", tooLong: true }
+  return { lines: parts.slice(0, -1), held: parts[parts.length - 1], tooLong: false }
+}
 
 // "1-1.4" as [1, 1, 4]; a root hub "usb1" as [1].
 function place(path) {
@@ -272,8 +283,8 @@ function fieldValue(field) {
 }
 
 // The rows of the right side. `detail` is the answer of `usbpeek show`, null until it is there. `open` maps the key
-// of a section or descriptor to whether it is open; `t` translates.
-function detailRows(device, detail, open, t) {
+// of a section or descriptor to whether it is open; `t` translates. `problem` says why there is no answer, or is empty.
+function detailRows(device, detail, open, t, problem) {
   var rows = []
   if (!device) return rows
   function isOpen(key, byDefault) { return open[key] === undefined ? byDefault : open[key] }
@@ -319,6 +330,7 @@ function detailRows(device, detail, open, t) {
       field(String(it.number), parts.filter(function(p) { return !!p }).join(", "), 1)
     }
   }
+  if (!detail && problem) rows.push({ type: "field", key: "", label: t("descriptors"), value: t(problem), depth: 0, open: false, warning: t(problem), tone: "" })
   if (detail) {
     if (detail.descriptors.length && head("descriptors", t("descriptors"), "", 0, true)) blocks(detail.descriptors, "d", 1)
     if (detail.bos && detail.bos.length && head("capabilities", t("capabilities"), "", 0, true)) blocks(detail.bos, "b", 1)

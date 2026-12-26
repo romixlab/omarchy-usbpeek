@@ -56,6 +56,20 @@ TestCase {
     compare(Model.step([], "1-1", 1), "")
   }
 
+  function test_lines_have_a_limit() {
+    compare(Model.splitLines("ab", "c\nde\nf", 3), { lines: ["abc", "de"], held: "f", tooLong: false })
+    compare(Model.splitLines("ab", "c", 3), { lines: [], held: "abc", tooLong: false })
+    compare(Model.splitLines("abc", "\n", 3), { lines: ["abc"], held: "", tooLong: false })
+    compare(Model.splitLines("abc", "d", 3), { lines: [], held: "", tooLong: true })
+    compare(Model.splitLines("", "a\nbcde\nf", 3), { lines: ["a"], held: "", tooLong: true })
+  }
+
+  function test_the_details_say_why_there_are_none() {
+    var rows = Model.detailRows(device("1-1.1"), null, {}, t, "noAnswer")
+    compare(rows[rows.length - 1].warning, "noAnswer")
+    verify(Model.detailRows(device("1-1.1"), null, {}, t, "").every(function(r) { return r.warning === "" }))
+  }
+
   function test_colors() {
     compare(["1.5M", "12M", "480M", "5G", "10G", ""].map(Model.speedTone), ["low", "low", "high", "super", "super", ""])
     var named = Model.themeColors('blue = "#0000aa" # sky\ncolor4 = "#111111"\ncolor2 = "#00aa00"\nred = "tomato"')

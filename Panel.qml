@@ -43,7 +43,7 @@ Panel {
     for (var i = 0; i < all.length; i++) if (all[i].path === selected) return all[i]
     return usb.gone[selected] || null
   }
-  readonly property var details: Model.detailRows(device, usb.detail, openKeys, strings.t)
+  readonly property var details: Model.detailRows(device, usb.detail, openKeys, strings.t, usb.detailProblem)
 
   // The name goes in last: a device chooses it, and it may hold a placeholder.
   readonly property string troubleText: {
@@ -202,7 +202,7 @@ Panel {
     labelText: root.setting("showCount", false) && !vertical ? Commons.I18n.formatNumber(root.deviceCount) : ""
     active: usb.trouble !== null
     foreground: Util.mix(root.barForeground, root.accent, root.glow)
-    tooltipText: usb.problem === "missing" ? strings.t("missing") : root.troubleText !== "" ? root.troubleText : strings.tn("tooltip", root.deviceCount).arg(Commons.I18n.formatNumber(root.deviceCount))
+    tooltipText: usb.problem !== "" ? strings.t(usb.problem) : root.troubleText !== "" ? root.troubleText : strings.tn("tooltip", root.deviceCount).arg(Commons.I18n.formatNumber(root.deviceCount))
     onPressed: root.toggle()
   }
 
