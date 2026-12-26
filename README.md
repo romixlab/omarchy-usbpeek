@@ -17,7 +17,7 @@ The plugin only reads. It never resets, unbinds, or powers off a device, and it 
 The plugin shows what the [`usbpeek`](https://github.com/romixlab/usbpeek) command reports, so install that command first. You need a [Rust toolchain](https://rustup.rs). The names of vendors come from the package `hwdata`, which is optional.
 
 ```sh
-cargo install --locked --git https://github.com/romixlab/usbpeek --rev 8fdda48ca5fd2f4e46d3394e025ed4eb671c45ca usbpeek_cli
+cargo install --locked usbpeek_cli@0.1.0
 ```
 
 Then add the plugin:

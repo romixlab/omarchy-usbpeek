@@ -17,7 +17,7 @@ An Omarchy shell plugin in QML. The command `usbpeek` does all the reading; the 
 - `i18n/`: the strings.
 - `preview.png`: the picture for the plugin store, drawn from invented devices.
 
-The commit of `usbpeek` to install stands in `Panel.qml` and `README.md`. Change both together.
+The version of `usbpeek` to install stands in `Panel.qml` and `README.md`. Change both together.
 
 ## Commands
 
