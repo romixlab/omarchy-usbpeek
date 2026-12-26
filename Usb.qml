@@ -10,7 +10,7 @@ Item {
   property int goneMs: 60000
   // how long a new device is marked
   readonly property int freshMs: 6000
-  // How long usbpeek may take to answer. It gives up on a silent device by itself after 10 seconds.
+  // How long usbpeek may take to answer: well under a second, but a hub that struggles with a bad device can hold it up.
   property int answerMs: 15000
   // A process that hangs may not listen to a polite request to end.
   readonly property int sigkill: 9
